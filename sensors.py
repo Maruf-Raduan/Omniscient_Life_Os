@@ -149,7 +149,7 @@ async def vision_loop(
     Background task: capture webcam + screen every `interval` seconds,
     stitch, encode to base64, and send via callback.
     """
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     while True:
         await asyncio.sleep(interval)
         frame_b64 = await loop.run_in_executor(None, capture_stitched_frame)
