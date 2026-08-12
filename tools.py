@@ -43,9 +43,32 @@ def execute_terminal(command: str) -> dict[str, Any]:
     if base_cmd not in ALLOWED_COMMANDS:
         return {
             "stdout": "",
-            "stderr": f"Command not allowed. Only cd, python scripts, g++, and ./a.out are permitted.",
+            "stderr": "Command not allowed. Only cd, python scripts, g++, and ./a.out are permitted.",
             "returncode": -1,
         }
+
+    if base_cmd in {"python", "python3"}:
+        # Require a script path; disallow `-c` / `-m` (arbitrary code/module execution)
+        script_pos = None
+        i = 1
+        while i < len(args):
+            tok = args[i]
+            if tok in {"-c", "-m"}:
+                script_pos = -1
+                break
+            if tok == "--":
+                script_pos = i + 1 if i + 1 < len(args) else None
+                break
+            if not tok.startswith("-"):
+                script_pos = i
+                break
+            i += 1
+        if script_pos in {None, -1}:
+            return {
+                "stdout": "",
+                "stderr": "Only executing Python scripts by filename is permitted (no -c/-m).",
+                "returncode": -1,
+            }
 
     if base_cmd == "cd":
         if len(args) < 2:
