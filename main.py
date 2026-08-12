@@ -93,7 +93,7 @@ async def _handle_tool_call(
     elif name == "search_memory":
         hits = search_memory(
             args.get("query", ""),
-            n_results=args.get("n_results", 5),
+            n_results=int(args.get("n_results", 5)),
             collection=memory_collection,
         )
         result = [{"document": h["document"], "metadata": h["metadata"]} for h in hits]

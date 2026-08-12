@@ -5,36 +5,16 @@ Tool implementations for Gemini Live API.
 
 from __future__ import annotations
 
+import os
+import shlex
 import subprocess
-import re
 from typing import Any
 
 from memory import save_memory as _save_memory, search_memory as _search_memory
 
 
-# Allowed command patterns for safe terminal execution
-ALLOWED_PATTERNS = [
-    r"^\s*cd\s+",           # cd /path
-    r"^\s*python\s+",        # python script.py
-    r"^\s*python3\s+",       # python3 script.py
-    r"^\s*g\+\+\s+",         # g++ file.cpp
-    r"^\s*\./a\.out",        # ./a.out
-    r"^\s*\./a\.out\s",      # ./a.out with args
-]
-
-
-def _is_command_allowed(command: str) -> bool:
-    """Check if command matches allowed patterns (cd, python, g++, ./a.out)."""
-    cmd_stripped = command.strip()
-    if not cmd_stripped:
-        return False
-    for pattern in ALLOWED_PATTERNS:
-        if re.match(pattern, cmd_stripped, re.IGNORECASE):
-            return True
-    # Exact match for ./a.out
-    if cmd_stripped == "./a.out":
-        return True
-    return False
+# Allowed base commands for safe terminal execution
+ALLOWED_COMMANDS = {"cd", "python", "python3", "g++", "./a.out"}
 
 
 def execute_terminal(command: str) -> dict[str, Any]:
@@ -43,17 +23,53 @@ def execute_terminal(command: str) -> dict[str, Any]:
     g++ compilation, ./a.out execution.
     Returns dict with stdout, stderr, returncode.
     """
-    if not _is_command_allowed(command):
+    try:
+        args = shlex.split(command)
+    except ValueError as e:
+        return {
+            "stdout": "",
+            "stderr": f"Error parsing command: {e}",
+            "returncode": -1,
+        }
+
+    if not args:
+        return {
+            "stdout": "",
+            "stderr": "Empty command provided.",
+            "returncode": -1,
+        }
+
+    base_cmd = args[0]
+    if base_cmd not in ALLOWED_COMMANDS:
         return {
             "stdout": "",
             "stderr": f"Command not allowed. Only cd, python scripts, g++, and ./a.out are permitted.",
             "returncode": -1,
         }
 
+    if base_cmd == "cd":
+        if len(args) < 2:
+            path = os.path.expanduser("~")
+        else:
+            path = args[1]
+        try:
+            os.chdir(path)
+            return {
+                "stdout": f"Changed directory to {os.getcwd()}",
+                "stderr": "",
+                "returncode": 0,
+            }
+        except Exception as e:
+            return {
+                "stdout": "",
+                "stderr": str(e),
+                "returncode": -1,
+            }
+
     try:
         result = subprocess.run(
-            command,
-            shell=True,
+            args,
+            shell=False,
             capture_output=True,
             text=True,
             timeout=60,
