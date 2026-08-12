@@ -91,9 +91,14 @@ async def _handle_tool_call(
         doc_id = save_memory(args.get("fact", ""), memory_collection)
         result = {"saved": True, "id": doc_id}
     elif name == "search_memory":
+        raw_n_results = args.get("n_results", 5)
+        try:
+            n_results = int(float(raw_n_results))
+        except (TypeError, ValueError):
+            n_results = 5
         hits = search_memory(
             args.get("query", ""),
-            n_results=int(args.get("n_results", 5)),
+            n_results=n_results,
             collection=memory_collection,
         )
         result = [{"document": h["document"], "metadata": h["metadata"]} for h in hits]
