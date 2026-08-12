@@ -37,15 +37,27 @@ SCREEN_WIDTH = 640
 SCREEN_HEIGHT = 360
 
 
+_webcam_cap = None
+
 def _capture_webcam() -> np.ndarray | None:
     """Capture a single frame from the default webcam."""
-    cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
+    global _webcam_cap
+    if _webcam_cap is None:
+        _webcam_cap = cv2.VideoCapture(0)
+
+    if not _webcam_cap.isOpened():
+        _webcam_cap.release()
+        _webcam_cap = None
         return None
-    ret, frame = cap.read()
-    cap.release()
+
+    # Read repeatedly to flush potential old frames from buffer
+    for _ in range(5):
+        _webcam_cap.grab()
+
+    ret, frame = _webcam_cap.read()
     if not ret or frame is None:
         return None
+
     frame = cv2.resize(frame, (WEBCAM_WIDTH, WEBCAM_HEIGHT))
     frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     return frame
@@ -137,8 +149,9 @@ async def vision_loop(
     Background task: capture webcam + screen every `interval` seconds,
     stitch, encode to base64, and send via callback.
     """
+    loop = asyncio.get_running_loop()
     while True:
         await asyncio.sleep(interval)
-        frame_b64 = capture_stitched_frame()
+        frame_b64 = await loop.run_in_executor(None, capture_stitched_frame)
         if frame_b64:
             await send_frame(frame_b64)
