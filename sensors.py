@@ -46,6 +46,8 @@ def _capture_webcam() -> np.ndarray | None:
         _webcam_cap = cv2.VideoCapture(0)
 
     if not _webcam_cap.isOpened():
+        _webcam_cap.release()
+        _webcam_cap = None
         return None
 
     # Read repeatedly to flush potential old frames from buffer
